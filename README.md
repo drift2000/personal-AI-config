@@ -15,6 +15,11 @@
 
 ## Як інструменти це бачать
 
+**GitHub Copilot у VS Code** (`python adapters/install.py --copilot`):
+- `~/.copilot/copilot-instructions.md` → `global/AGENTS.md`.
+- `~/.copilot/skills/<skill>` → `global/skills/<skill>`.
+- POSIX only; на Windows installer повідомляє про обмеження і нічого не змінює. Проєктний приватний контекст потрібно відкрити як workspace folder або вказати агенту його шлях.
+
 **Claude Code** (`python adapters/install.py --claude`):
 - `~/.claude/CLAUDE.md` — маркерний блок з `@<root>/global/AGENTS.md` (імпорт: зміни діють одразу в нових сесіях).
 - `~/.claude/skills/<skill>` → `global/skills/<skill>` (junction на Windows / symlink).

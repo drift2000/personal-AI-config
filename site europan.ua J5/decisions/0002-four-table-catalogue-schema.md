@@ -1,6 +1,6 @@
 # 0002 — Four-table catalogue schema
 
-Status: accepted
+Status: superseded by 0003
 Date: 2026-10-28
 Supersedes: 0001
 

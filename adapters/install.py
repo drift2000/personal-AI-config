@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Підключає personal-AI-config до обраного агента: Claude Code або Codex.
+"""Підключає personal-AI-config до обраного агента: Claude Code, Codex або Copilot.
 
 Ціль обов'язкова; без аргументів скрипт лише показує цю довідку.
 
     python adapters/install.py --claude               # встановити/оновити адаптер Claude
     python adapters/install.py --claude --check       # Claude: лише показати стан
     python adapters/install.py --claude --home DIR    # Claude: DIR замість домашнього каталогу (тест)
+    python adapters/install.py --copilot --check      # Copilot: лише показати стан
+    python adapters/install.py --copilot              # встановити адаптер Copilot (POSIX)
     python adapters/install.py --codex --check        # Codex: лише показати стан
 
   Встановлення Codex — у два кроки, щоб переглянути зміни до запису:
@@ -92,6 +94,19 @@ def ensure_link(rep, link, target):
     rep.todo(f"{link} -> {target}")
     if not rep.check:
         make_dir_link(link, target)
+
+
+def ensure_file_link(rep, link, target):
+    if os.path.lexists(link):
+        if same(link, target):
+            rep.ok(f"{link} -> {target}")
+        else:
+            rep.conflict(f"{link} існує і не вказує на {target}; не змінюю")
+        return
+    rep.todo(f"{link} -> {target}")
+    if not rep.check:
+        link.parent.mkdir(parents=True, exist_ok=True)
+        os.symlink(target, link)
 
 
 def write_text(path, text):
@@ -221,10 +236,22 @@ def install_claude(rep, home, python):
     ensure_hook(rep, claude / "settings.json", command)
 
 
+def install_copilot(rep, home):
+    copilot = home / ".copilot"
+    print(f"GitHub Copilot ({copilot}):")
+    if os.name == "nt":
+        rep.conflict("Copilot adapter потребує POSIX symlink для живого підключення інструкцій; не змінюю")
+        return
+    ensure_file_link(rep, copilot / "copilot-instructions.md", GLOBAL / "AGENTS.md")
+    for skill in skills():
+        ensure_link(rep, copilot / "skills" / skill.name, skill)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--claude", action="store_true", help="ціль: Claude Code (без операції — встановлення)")
+    target.add_argument("--copilot", action="store_true", help="ціль: GitHub Copilot (без операції — встановлення)")
     target.add_argument("--codex", "--codex-only", dest="codex", action="store_true",
                         help="ціль: Codex (без операції — попередній перегляд)")
     operation = parser.add_mutually_exclusive_group()
@@ -253,6 +280,19 @@ def main():
         except (ValueError, OSError, KeyError, TypeError) as exc:
             print("Codex adapter: " + str(exc), file=sys.stderr)
             return 1
+    if args.copilot:
+        if args.prepare or args.activate or args.rollback or args.codex_home or args.replace:
+            parser.error("--prepare, --activate, --rollback, --codex-home and --replace require --codex")
+        home = Path(args.home).resolve() if args.home else Path.home()
+        rep = Report(args.check)
+        print(f"personal-AI-config: {REPO}")
+        print(f"home: {home}{'  [CHECK — без змін]' if args.check else ''}")
+        install_copilot(rep, home)
+        if rep.problems:
+            print(f"Проблем/відсутніх елементів: {rep.problems}")
+            return 1
+        print("Готово." if not args.check else "Усе на місці.")
+        return 0
     if args.prepare or args.activate or args.rollback or args.codex_home or args.replace:
         parser.error("Codex operations require --codex")
 
